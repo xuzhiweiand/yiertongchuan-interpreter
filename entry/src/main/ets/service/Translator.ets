@@ -327,10 +327,13 @@ function normalizeChatEndpoint(baseUrl: string): string {
   if (url.endsWith('/chat/completions')) {
     return url;
   }
-  if (!url.endsWith('/v1')) {
-    url = `${url}/v1`;
+  const lastSlash: number = url.lastIndexOf('/');
+  const lastSegment: string = url.substring(lastSlash + 1);
+  // 已经带版本段（/v1、/api/v3 等）时直接拼 /chat/completions。
+  if (/^v\d+$/.test(lastSegment)) {
+    return `${url}/chat/completions`;
   }
-  return `${url}/chat/completions`;
+  return `${url}/v1/chat/completions`;
 }
 
 /* ------------------------------ 服务封装 ------------------------------ */
