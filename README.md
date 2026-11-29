@@ -48,6 +48,19 @@ GitHub：<https://github.com/xuzhiweiand/yiertongchuan-interpreter>
 
 所有通道失败时都会自动回退到免注册通道，不会「一句话都翻不出来」。
 
+## 上架与备案（包名 / 公钥 / 签名MD5）
+
+- **App 包名（bundleName）**：`com.yiertongchuan.interpreter`
+- 备案要填的「公钥 / 签名MD5」必须与**最终上架的安装包**一致，也就是来自 **AGC 申请到的发布证书（Release）**，不能用 DevEco 自动生成的调试证书（Development）。
+- 申请发布证书：AGC →「证书、APP ID 和 Profile」→ 证书 → 新增证书（发布证书），本地生成 `.p12/.csr`，上传 CSR 换取 `.cer`；再创建发布 Profile（`.p7b`）绑定该包名与证书。
+- 读取证书信息（公钥 Base64、签名 MD5、SHA-256）：
+
+  ```powershell
+  .\scripts\cert-info.ps1 D:\path\to\release.cer
+  ```
+
+- 把 `build-profile.json5` 的 `signingConfigs` 换成发布证书 + 发布 Profile 后，用 `.\scripts\build.ps1 -Release` 构建发布 HAP；备案信息与上架包必须来自同一张发布证书。
+
 ## 配置数据与备份
 
 - **覆盖安装 / 应用市场升级**（同包名、同签名）：配置与密钥都保留。

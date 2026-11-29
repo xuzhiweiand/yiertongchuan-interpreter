@@ -53,18 +53,30 @@
 
 ## 3. 签名
 
-当前 `build-profile.json5` 的 `signingConfigs` 为空，首次在 DevEco 打开项目后：
+当前 `build-profile.json5` 使用的是 DevEco 自动生成的**调试证书（Development）**，只用于真机调试；
+调试证书不能用于华为应用市场上架，也不要用它去填 APP 备案。
 
-1. `File → Project Structure → Signing Configs`
-2. 勾选 **Automatically generate signature**
-3. 登录华为开发者账号，Apply
-4. Run 一次，DevEco 会为 `com.yiertongchuan.interpreter` 生成 `.p12 / .p7b` 并写回配置
+上架流程：
+
+1. 在 AGC 完成实名认证并创建应用（包名 `com.yiertongchuan.interpreter`）；
+2. AGC →「证书、APP ID 和 Profile」→ 证书 → **新增证书（发布证书）**：
+   - DevEco 生成 `.p12` 与 `.csr`，上传 CSR，下载 `.cer`；
+3. 创建**发布 Profile**（`.p7b`），绑定包名与发布证书；
+4. 把 `build-profile.json5` 的 `signingConfigs` 指向发布证书、发布 Profile 与 `.p12`；
+5. `.\scripts\build.ps1 -Release` 构建发布 HAP，再上传 AGC。
+
+**公钥 / 签名MD5（备案用）**：必须从上面这张**发布证书**读取，不要用调试证书。
+
+```powershell
+.\scripts\cert-info.ps1 D:\path\to\release.cer
+```
+
+脚本会输出：证书主题、有效期、签名 MD5（带冒号与 32 位无冒号两种）、公钥（Base64）、SHA-256。
 
 注意：
 
 - 旧签名材料绑定的是 `com.example.assets`，已移除；
 - 换包名后必须重新签名，否则安装报 `9568423`；
-- 正式上架建议使用**发布证书 + 发布 Profile**，不要用调试证书；
 - 签名文件、密码不要提交到 Git。
 
 ## 4. APP 备案
@@ -73,6 +85,7 @@
    - 主体信息
    - 应用名称：译耳同传
    - 包名：`com.yiertongchuan.interpreter`
+   - 公钥 / 签名MD5：用发布证书运行 `.\scripts\cert-info.ps1 release.cer` 得到
    - 服务内容：工具类/翻译类
    - 域名与服务器（翻译/语音接口域名可填第三方，按接入商要求）
 2. 接入商初审 → 短信核验 → 管局审核（约 3–20 个工作日）
