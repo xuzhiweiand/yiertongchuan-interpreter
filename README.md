@@ -60,6 +60,9 @@ GitHub：<https://github.com/xuzhiweiand/yiertongchuan-interpreter>
   ```
 
 - 把 `build-profile.json5` 的 `signingConfigs` 换成发布证书 + 发布 Profile 后，用 `.\scripts\build.ps1 -Release` 构建发布 HAP；备案信息与上架包必须来自同一张发布证书。
+- 上架资料包（应用介绍 / 一句话简介 / 截图 / 内容分级 / 隐私标签 / AI 声明 / 备案信息）：[docs/STORE-LISTING.md](docs/STORE-LISTING.md)
+- 隐私政策：[docs/privacy/privacy-policy.md](docs/privacy/privacy-policy.md) · [HTML 版](docs/privacy/privacy-policy.html)
+- 手机商店截图（1080×1920）：`docs/store/phone/`，重新生成：`python scripts/make_store_shots.py`
 
 ## 配置数据与备份
 
