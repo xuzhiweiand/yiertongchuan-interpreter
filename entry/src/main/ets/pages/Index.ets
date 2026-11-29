@@ -223,6 +223,46 @@ struct Index {
     });
   }
 
+  /**
+   * 打开申请页前先记住所选通道：手机内存紧张时应用可能被回收，
+   * 回来重进设置仍能停在当前通道，直接长按输入框粘贴 Key。
+   */
+  private async requestKey(id: ProviderId, url: string): Promise<void> {
+    this.draftProvider = id;
+    await this.persistProvider(id);
+    promptAction.showToast({
+      message: '申请完成后回到本页，长按输入框即可粘贴 Key',
+      duration: 3000
+    });
+    this.openUrl(url);
+  }
+
+  /** 仅持久化「当前通道」，不改动已保存的密钥。 */
+  private async persistProvider(id: ProviderId): Promise<void> {
+    const current: AppSettings = SettingsService.get();
+    if (current.provider === id) {
+      return;
+    }
+    const next: AppSettings = {
+      direction: current.direction,
+      provider: id,
+      baiduAppId: current.baiduAppId,
+      baiduKey: current.baiduKey,
+      deepseekKey: current.deepseekKey,
+      glmKey: current.glmKey,
+      customBaseUrl: current.customBaseUrl,
+      customModel: current.customModel,
+      customKey: current.customKey,
+      baiduAsrApiKey: current.baiduAsrApiKey,
+      baiduAsrSecretKey: current.baiduAsrSecretKey,
+      voiceSpeed: current.voiceSpeed,
+      autoStart: current.autoStart,
+      backgroundMode: current.backgroundMode,
+      speakTranslation: current.speakTranslation
+    };
+    await SettingsService.save(next);
+  }
+
   /** 把当前配置（含密钥明文）复制到剪贴板，便于换机/重装后恢复。 */
   private async exportConfig(): Promise<void> {
     try {
@@ -877,8 +917,8 @@ struct Index {
               .width('100%')
             Row({ space: 8 }) {
               this.providerChip('mymemory', '免注册')
-              this.providerChip('baidu', '百度')
               this.providerChip('glm', 'GLM 免费')
+              this.providerChip('baidu', '百度')
             }
             .width('100%')
             Row({ space: 8 }) {
@@ -904,7 +944,7 @@ struct Index {
                 .onChange((value: string) => {
                   this.draftBaiduId = value;
                 })
-              TextInput({ text: this.draftBaiduKey, placeholder: '百度翻译密钥' })
+              TextInput({ text: this.draftBaiduKey, placeholder: '百度翻译密钥（长按可粘贴）' })
                 .type(InputType.Password)
                 .height(42)
                 .fontSize(13)
@@ -915,12 +955,21 @@ struct Index {
                 .onChange((value: string) => {
                   this.draftBaiduKey = value;
                 })
-              Text('在百度翻译开放平台申请「通用翻译」应用，免费额度足够日常使用。')
-                .fontSize(11)
-                .fontColor('#6F86A6')
-                .width('100%')
+              Row({ space: 6 }) {
+                Text('百度翻译开放平台申请「通用翻译」应用，5 万字符/月免费。')
+                  .fontSize(11)
+                  .fontColor('#6F86A6')
+                  .layoutWeight(1)
+                Text('去申请 →')
+                  .fontSize(11)
+                  .fontColor('#5AD1FF')
+                  .onClick(() => {
+                    this.requestKey('baidu', 'https://fanyi-api.baidu.com/manage/developer');
+                  })
+              }
+              .width('100%')
             } else if (this.draftProvider === 'glm') {
-              TextInput({ text: this.draftGlmKey, placeholder: '智谱 API Key' })
+              TextInput({ text: this.draftGlmKey, placeholder: '智谱 API Key（长按可粘贴）' })
                 .type(InputType.Password)
                 .height(42)
                 .fontSize(13)
@@ -940,7 +989,7 @@ struct Index {
                   .fontSize(11)
                   .fontColor('#5AD1FF')
                   .onClick(() => {
-                    this.openUrl('https://open.bigmodel.cn/usercenter/apikeys');
+                    this.requestKey('glm', 'https://bigmodel.cn/usercenter/proj-mgmt/apikeys');
                   })
               }
               .width('100%')
@@ -990,7 +1039,7 @@ struct Index {
               }
               .width('100%')
             } else {
-              TextInput({ text: this.draftDeepSeekKey, placeholder: 'DeepSeek API Key' })
+              TextInput({ text: this.draftDeepSeekKey, placeholder: 'DeepSeek API Key（长按可粘贴）' })
                 .type(InputType.Password)
                 .height(42)
                 .fontSize(13)
@@ -1001,10 +1050,19 @@ struct Index {
                 .onChange((value: string) => {
                   this.draftDeepSeekKey = value;
                 })
-              Text('DeepSeek 译文更自然，但响应比百度翻译慢一些，且按量收费。')
-                .fontSize(11)
-                .fontColor('#6F86A6')
-                .width('100%')
+              Row({ space: 6 }) {
+                Text('DeepSeek 译文更自然，按量收费；注册后创建 Key 即可使用。')
+                  .fontSize(11)
+                  .fontColor('#6F86A6')
+                  .layoutWeight(1)
+                Text('去申请 →')
+                  .fontSize(11)
+                  .fontColor('#5AD1FF')
+                  .onClick(() => {
+                    this.requestKey('deepseek', 'https://platform.deepseek.com/api_keys');
+                  })
+              }
+              .width('100%')
             }
           }
           .width('100%')
