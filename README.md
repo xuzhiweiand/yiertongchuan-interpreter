@@ -3,7 +3,7 @@
 一款鸿蒙（HarmonyOS）实时同传应用：**持续监听语音 → 自动翻译 → 用目标语言朗读**，全程无需手动操作。
 支持 **中文 → 英文** 与 **英文 → 中文** 双向同传。
 
-> 当前版本：v0.2.1（中 ↔ 英）。英文识别走百度短语音，其余保持离线 / 可插拔。
+> 当前版本：v0.2.2（中 ↔ 英）。英文识别走百度短语音，其余保持离线 / 可插拔；密钥改为系统安全存储加密保存。
 
 ## 代码仓库
 
@@ -23,6 +23,7 @@ GitHub：<https://github.com/xuzhiweiand/yiertongchuan-interpreter>
 - **免手动**：打开应用自动开始；会话结束/异常自动恢复；锁屏后台继续（长时任务）。
 - **可插拔翻译**：免注册公共通道 / 百度翻译 / DeepSeek，应用内设置，无需改代码。
 - **界面**：实时字幕、当前译文、历史记录、运行状态与错误提示。
+- **密钥安全存储**：翻译/语音的 API Key 交给系统 Asset Store 加密保存（TEE 保护），Preferences 只留普通配置；设置页支持「复制配置 / 粘贴导入」备份。
 
 ## 应用图标
 
@@ -35,6 +36,12 @@ GitHub：<https://github.com/xuzhiweiand/yiertongchuan-interpreter>
   - `entry/src/main/resources/base/media/background.png` + `foreground.png`（分层图标，1024×1024）
   - `entry/src/main/resources/base/media/startIcon.png`（启动页图标，288×288）
 
+## 配置数据与备份
+
+- **覆盖安装 / 应用市场升级**（同包名、同签名）：配置与密钥都保留。
+- **卸载重装、清除数据、更换签名（调试 → 发布）或换包名**：应用沙箱会被清空，配置随之丢失。
+- 因此设置页提供「复制配置」与「粘贴导入」：换机、重装、换正式签名前先复制一份 JSON，装好后打开「粘贴导入」，把 JSON 粘贴进输入框并确认即可恢复。系统不允许普通应用直接读取剪贴板，所以恢复需要用户手动粘贴一次。
+- 密钥（百度翻译 / DeepSeek / 百度语音）加密保存在系统 Asset Store，Preferences 中不含明文。
 ## 英文 → 中文：一次性配置
 
 英文语音识别需要百度智能云的**短语音识别**密钥（与百度翻译的 AppID/密钥不是同一个）：
@@ -44,7 +51,7 @@ GitHub：<https://github.com/xuzhiweiand/yiertongchuan-interpreter>
 3. 应用内切到「英 → 中」→ 右上角 ⚙ → 填写「百度语音 API Key / Secret Key」→ 保存并应用；
 4. 点「开始监听」，说一句英文，停顿后即可看到中文并听到中文朗读。
 
-> 短语音识别有免费调用额度；超出后按百度计费。密钥只保存在本机 Preferences 中。
+> 短语音识别有免费调用额度；超出后按百度计费。密钥只保存在本机（系统 Asset Store 加密），不会出现在 Preferences 明文里。
 
 ## 环境要求
 
@@ -58,6 +65,8 @@ GitHub：<https://github.com/xuzhiweiand/yiertongchuan-interpreter>
 ## 真机验证（2026-11-07，HUAWEI Pura X / API 26）
 
 已新增 2026-11-08：v0.2.1（新图标）重新打包，`hdc install -r` 升级安装并启动通过，设备侧 `versionCode 1000002 / versionName 0.2.1`。
+
+已新增 2026-11-29：v0.2.2（密钥加密存储 + 配置备份）在 DEL-AL20 / API 26 真机验证：保存后密钥由 Asset Store 加密，重启与覆盖安装后仍能读回，Preferences 中无明文；「复制配置 → 粘贴导入」可完整恢复。
 
 已完成一轮真机闭环，关键结论：
 

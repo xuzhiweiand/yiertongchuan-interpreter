@@ -1,5 +1,7 @@
 import { abilityAccessCtrl, common, Permissions } from '@kit.AbilityKit';
 import { promptAction, window } from '@kit.ArkUI';
+import { pasteboard } from '@kit.BasicServicesKit';
+import { hilog } from '@kit.PerformanceAnalysisKit';
 import { SettingsService } from '../service/SettingsService';
 import { InterpreterPipeline } from '../service/InterpreterPipeline';
 import { CloudAsrService } from '../service/CloudAsrService';
@@ -31,6 +33,8 @@ struct Index {
   @State draftSpeed: number = 1.0;
   @State draftAutoStart: boolean = true;
   @State draftBackground: boolean = true;
+  @State showImport: boolean = false;
+  @State importText: string = '';
 
   private pipeline: InterpreterPipeline = InterpreterPipeline.getInstance();
   private context: common.UIAbilityContext | null = null;
@@ -163,7 +167,9 @@ struct Index {
     }
   }
 
-  private async saveSettings(): Promise<void> {    const next: AppSettings = {
+  private async saveSettings(): Promise<void> {
+    const current: AppSettings = SettingsService.get();
+    const next: AppSettings = {
       direction: this.echoDirection as Direction,
       provider: this.draftProvider,
       baiduAppId: this.draftBaiduId.trim(),
@@ -174,13 +180,51 @@ struct Index {
       voiceSpeed: this.draftSpeed,
       autoStart: this.draftAutoStart,
       backgroundMode: this.draftBackground,
-      speakTranslation: true
+      speakTranslation: current.speakTranslation
     };
-    await SettingsService.save(next);
+    const saved: boolean = await SettingsService.save(next);
+    if (!saved) {
+      promptAction.showToast({ message: `保存失败：${SettingsService.getLastError()}`, duration: 3000 });
+      return;
+    }
     await this.pipeline.applySettings(next);
     this.running = this.pipeline.isActive;
     this.showSettings = false;
-    promptAction.showToast({ message: '设置已保存', duration: 1600 });
+    promptAction.showToast({ message: '设置已保存（密钥已加密存储）', duration: 1600 });
+  }
+
+  /** 把当前配置（含密钥明文）复制到剪贴板，便于换机/重装后恢复。 */
+  private async exportConfig(): Promise<void> {
+    try {
+      const data: pasteboard.PasteData = pasteboard.createData(pasteboard.MIMETYPE_TEXT_PLAIN, SettingsService.exportJson());
+      await pasteboard.getSystemPasteboard().setData(data);
+      hilog.info(0x0000, 'EchoBackup', 'config exported, length=%{public}d', data.getPrimaryText().length);
+      promptAction.showToast({ message: '配置已复制到剪贴板，请粘贴到安全位置保存', duration: 3000 });
+    } catch (e) {
+      promptAction.showToast({ message: '导出失败，请重试', duration: 2500 });
+    }
+  }
+
+  /** 应用粘贴进来的配置文本（系统不允许普通应用直接读剪贴板，所以走输入框粘贴）。 */
+  private async applyImportedConfig(): Promise<void> {
+    const restored: AppSettings | null = SettingsService.parseImport(this.importText);
+    if (restored === null) {
+      promptAction.showToast({ message: '配置内容无效，请确认粘贴完整', duration: 2500 });
+      return;
+    }
+    const saved: boolean = await SettingsService.save(restored);
+    if (!saved) {
+      promptAction.showToast({ message: `导入失败：${SettingsService.getLastError()}`, duration: 3000 });
+      return;
+    }
+    hilog.info(0x0000, 'EchoBackup', 'config imported, provider=%{public}s', restored.provider);
+    await this.pipeline.applySettings(restored);
+    this.syncDraft(restored);
+    this.echoDirection = restored.direction;
+    this.running = this.pipeline.isActive;
+    this.importText = '';
+    this.showImport = false;
+    promptAction.showToast({ message: '配置已导入并生效', duration: 2000 });
   }
 
   private async switchDirection(next: Direction): Promise<void> {
@@ -201,7 +245,11 @@ struct Index {
       backgroundMode: current.backgroundMode,
       speakTranslation: current.speakTranslation
     };
-    await SettingsService.save(settings);
+    const saved: boolean = await SettingsService.save(settings);
+    if (!saved) {
+      promptAction.showToast({ message: `保存失败：${SettingsService.getLastError()}`, duration: 3000 });
+      return;
+    }
     this.echoDirection = next;
     this.syncDraft(settings);
     await this.pipeline.applySettings(settings);
@@ -923,6 +971,67 @@ struct Index {
               .onChange((isOn: boolean) => {
                 this.draftBackground = isOn;
               })
+          }
+          .width('100%')
+
+          Divider().color('#1B2E45')
+
+          Column({ space: 8 }) {
+            Text('配置备份')
+              .fontSize(12)
+              .fontColor('#8EA6C4')
+              .width('100%')
+            Text('密钥由系统安全存储加密保存；换机、重装或换签名前，建议先复制一份配置备份。')
+              .fontSize(10)
+              .fontColor('#5D7492')
+              .lineHeight(15)
+              .width('100%')
+            Row({ space: 8 }) {
+              Button('复制配置')
+                .layoutWeight(1)
+                .height(38)
+                .fontSize(13)
+                .fontColor('#DCE9FA')
+                .backgroundColor('#14263A')
+                .borderRadius(19)
+                .onClick(() => {
+                  this.exportConfig();
+                })
+              Button(this.showImport ? '收起导入' : '粘贴导入')
+                .layoutWeight(1)
+                .height(38)
+                .fontSize(13)
+                .fontColor('#DCE9FA')
+                .backgroundColor('#14263A')
+                .borderRadius(19)
+                .onClick(() => {
+                  this.showImport = !this.showImport;
+                })
+            }
+            .width('100%')
+
+            if (this.showImport) {
+              TextArea({ text: this.importText, placeholder: '把「复制配置」得到的 JSON 粘贴到这里' })
+                .height(110)
+                .fontSize(11)
+                .fontColor('#E8F1FF')
+                .placeholderColor('#5D7492')
+                .backgroundColor('#0C1A2B')
+                .borderRadius(10)
+                .onChange((value: string) => {
+                  this.importText = value;
+                })
+              Button('确认导入（覆盖当前配置）')
+                .width('100%')
+                .height(38)
+                .fontSize(12)
+                .fontColor('#04121F')
+                .backgroundColor('#5AD1FF')
+                .borderRadius(19)
+                .onClick(() => {
+                  this.applyImportedConfig();
+                })
+            }
           }
           .width('100%')
 
