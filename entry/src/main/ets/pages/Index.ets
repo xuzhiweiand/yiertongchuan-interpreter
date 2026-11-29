@@ -1,10 +1,11 @@
-import { abilityAccessCtrl, common, Permissions } from '@kit.AbilityKit';
+import { abilityAccessCtrl, common, Permissions, Want } from '@kit.AbilityKit';
 import { promptAction, window } from '@kit.ArkUI';
 import { pasteboard } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { SettingsService } from '../service/SettingsService';
 import { InterpreterPipeline } from '../service/InterpreterPipeline';
 import { CloudAsrService } from '../service/CloudAsrService';
+import { providerConfigured as isProviderReady, providerLabel as labelOfProvider } from '../service/Translator';
 import { AppSettings, Direction, ProviderId, Utterance } from '../model/Types';
 
 @Entry
@@ -28,6 +29,10 @@ struct Index {
   @State draftBaiduId: string = '';
   @State draftBaiduKey: string = '';
   @State draftDeepSeekKey: string = '';
+  @State draftGlmKey: string = '';
+  @State draftCustomUrl: string = '';
+  @State draftCustomModel: string = '';
+  @State draftCustomKey: string = '';
   @State draftAsrApiKey: string = '';
   @State draftAsrSecretKey: string = '';
   @State draftSpeed: number = 1.0;
@@ -76,6 +81,10 @@ struct Index {
     this.draftBaiduId = settings.baiduAppId;
     this.draftBaiduKey = settings.baiduKey;
     this.draftDeepSeekKey = settings.deepseekKey;
+    this.draftGlmKey = settings.glmKey;
+    this.draftCustomUrl = settings.customBaseUrl;
+    this.draftCustomModel = settings.customModel;
+    this.draftCustomKey = settings.customKey;
     this.draftAsrApiKey = settings.baiduAsrApiKey;
     this.draftAsrSecretKey = settings.baiduAsrSecretKey;
     this.draftSpeed = settings.voiceSpeed;
@@ -175,6 +184,10 @@ struct Index {
       baiduAppId: this.draftBaiduId.trim(),
       baiduKey: this.draftBaiduKey.trim(),
       deepseekKey: this.draftDeepSeekKey.trim(),
+      glmKey: this.draftGlmKey.trim(),
+      customBaseUrl: this.draftCustomUrl.trim(),
+      customModel: this.draftCustomModel.trim(),
+      customKey: this.draftCustomKey.trim(),
       baiduAsrApiKey: this.draftAsrApiKey.trim(),
       baiduAsrSecretKey: this.draftAsrSecretKey.trim(),
       voiceSpeed: this.draftSpeed,
@@ -190,7 +203,24 @@ struct Index {
     await this.pipeline.applySettings(next);
     this.running = this.pipeline.isActive;
     this.showSettings = false;
-    promptAction.showToast({ message: '设置已保存（密钥已加密存储）', duration: 1600 });
+    if (!isProviderReady(next.provider, next)) {
+      promptAction.showToast({
+        message: `${labelOfProvider(next.provider)} 未配置密钥，当前回退到免注册通道`,
+        duration: 3000
+      });
+    } else {
+      promptAction.showToast({ message: '设置已保存（密钥已加密存储）', duration: 1600 });
+    }
+  }
+
+  private openUrl(url: string): void {
+    if (this.context === null) {
+      return;
+    }
+    const want: Want = { action: 'ohos.want.action.viewData', uri: url };
+    this.context.startAbility(want).catch(() => {
+      // 打开浏览器失败不影响使用。
+    });
   }
 
   /** 把当前配置（含密钥明文）复制到剪贴板，便于换机/重装后恢复。 */
@@ -238,6 +268,10 @@ struct Index {
       baiduAppId: current.baiduAppId,
       baiduKey: current.baiduKey,
       deepseekKey: current.deepseekKey,
+      glmKey: current.glmKey,
+      customBaseUrl: current.customBaseUrl,
+      customModel: current.customModel,
+      customKey: current.customKey,
       baiduAsrApiKey: current.baiduAsrApiKey,
       baiduAsrSecretKey: current.baiduAsrSecretKey,
       voiceSpeed: current.voiceSpeed,
@@ -844,12 +878,17 @@ struct Index {
             Row({ space: 8 }) {
               this.providerChip('mymemory', '免注册')
               this.providerChip('baidu', '百度')
+              this.providerChip('glm', 'GLM 免费')
+            }
+            .width('100%')
+            Row({ space: 8 }) {
               this.providerChip('deepseek', 'DeepSeek')
+              this.providerChip('custom', '自定义')
             }
             .width('100%')
 
             if (this.draftProvider === 'mymemory') {
-              Text('无需配置、开箱即用；公共接口有每日额度，适合试用。正式使用建议配置百度翻译或 DeepSeek。')
+              Text('无需配置、开箱即用；公共接口有每日额度，适合试用。正式使用建议配置 GLM 免费通道、百度翻译或 DeepSeek。')
                 .fontSize(11)
                 .fontColor('#6F86A6')
                 .lineHeight(17)
@@ -880,6 +919,76 @@ struct Index {
                 .fontSize(11)
                 .fontColor('#6F86A6')
                 .width('100%')
+            } else if (this.draftProvider === 'glm') {
+              TextInput({ text: this.draftGlmKey, placeholder: '智谱 API Key' })
+                .type(InputType.Password)
+                .height(42)
+                .fontSize(13)
+                .fontColor('#E8F1FF')
+                .placeholderColor('#5D7492')
+                .backgroundColor('#0C1A2B')
+                .borderRadius(10)
+                .onChange((value: string) => {
+                  this.draftGlmKey = value;
+                })
+              Row({ space: 6 }) {
+                Text('glm-4-flash 免费，手机号注册即可拿 Key（有速率限制）。')
+                  .fontSize(11)
+                  .fontColor('#6F86A6')
+                  .layoutWeight(1)
+                Text('去申请 →')
+                  .fontSize(11)
+                  .fontColor('#5AD1FF')
+                  .onClick(() => {
+                    this.openUrl('https://open.bigmodel.cn/usercenter/apikeys');
+                  })
+              }
+              .width('100%')
+            } else if (this.draftProvider === 'custom') {
+              TextInput({ text: this.draftCustomUrl, placeholder: 'Base URL，如 https://api.siliconflow.cn/v1' })
+                .height(42)
+                .fontSize(13)
+                .fontColor('#E8F1FF')
+                .placeholderColor('#5D7492')
+                .backgroundColor('#0C1A2B')
+                .borderRadius(10)
+                .onChange((value: string) => {
+                  this.draftCustomUrl = value;
+                })
+              TextInput({ text: this.draftCustomModel, placeholder: '模型名，如 Qwen/Qwen2.5-7B-Instruct' })
+                .height(42)
+                .fontSize(13)
+                .fontColor('#E8F1FF')
+                .placeholderColor('#5D7492')
+                .backgroundColor('#0C1A2B')
+                .borderRadius(10)
+                .onChange((value: string) => {
+                  this.draftCustomModel = value;
+                })
+              TextInput({ text: this.draftCustomKey, placeholder: 'API Key（本地服务可留空）' })
+                .type(InputType.Password)
+                .height(42)
+                .fontSize(13)
+                .fontColor('#E8F1FF')
+                .placeholderColor('#5D7492')
+                .backgroundColor('#0C1A2B')
+                .borderRadius(10)
+                .onChange((value: string) => {
+                  this.draftCustomKey = value;
+                })
+              Row({ space: 6 }) {
+                Text('兼容 OpenAI /chat/completions：可接硅基流动免费模型、火山方舟、自建 Ollama / vLLM / one-api。')
+                  .fontSize(11)
+                  .fontColor('#6F86A6')
+                  .layoutWeight(1)
+                Text('硅基流动 →')
+                  .fontSize(11)
+                  .fontColor('#5AD1FF')
+                  .onClick(() => {
+                    this.openUrl('https://cloud.siliconflow.cn/account/ak');
+                  })
+              }
+              .width('100%')
             } else {
               TextInput({ text: this.draftDeepSeekKey, placeholder: 'DeepSeek API Key' })
                 .type(InputType.Password)
@@ -892,7 +1001,7 @@ struct Index {
                 .onChange((value: string) => {
                   this.draftDeepSeekKey = value;
                 })
-              Text('DeepSeek 译文更自然，但响应比百度翻译慢一些。')
+              Text('DeepSeek 译文更自然，但响应比百度翻译慢一些，且按量收费。')
                 .fontSize(11)
                 .fontColor('#6F86A6')
                 .width('100%')

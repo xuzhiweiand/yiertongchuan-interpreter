@@ -10,7 +10,8 @@ const KEY_SETTINGS: string = 'settings_json';
 const SCHEMA_VERSION: number = 2;
 
 /** 需要加密保存的字段名（与 AppSettings 的属性一一对应）。 */
-const SECRET_KEYS: string[] = ['baiduAppId', 'baiduKey', 'deepseekKey', 'baiduAsrApiKey', 'baiduAsrSecretKey'];
+const SECRET_KEYS: string[] = ['baiduAppId', 'baiduKey', 'deepseekKey', 'glmKey', 'customKey',
+  'baiduAsrApiKey', 'baiduAsrSecretKey'];
 
 /** 落盘结构：schema 标记新版；settings 中不再包含密钥明文。 */
 interface StoredSettings {
@@ -38,6 +39,10 @@ export class SettingsService {
       baiduAppId: DEFAULT_SETTINGS.baiduAppId,
       baiduKey: DEFAULT_SETTINGS.baiduKey,
       deepseekKey: DEFAULT_SETTINGS.deepseekKey,
+      glmKey: DEFAULT_SETTINGS.glmKey,
+      customBaseUrl: DEFAULT_SETTINGS.customBaseUrl,
+      customModel: DEFAULT_SETTINGS.customModel,
+      customKey: DEFAULT_SETTINGS.customKey,
       baiduAsrApiKey: DEFAULT_SETTINGS.baiduAsrApiKey,
       baiduAsrSecretKey: DEFAULT_SETTINGS.baiduAsrSecretKey,
       voiceSpeed: DEFAULT_SETTINGS.voiceSpeed,
@@ -93,6 +98,7 @@ export class SettingsService {
 
   private static hasInlineSecrets(s: AppSettings): boolean {
     return s.baiduAppId.length > 0 || s.baiduKey.length > 0 || s.deepseekKey.length > 0 ||
+      s.glmKey.length > 0 || s.customKey.length > 0 ||
       s.baiduAsrApiKey.length > 0 || s.baiduAsrSecretKey.length > 0;
   }
 
@@ -133,6 +139,12 @@ export class SettingsService {
     if (key === 'deepseekKey') {
       return s.deepseekKey;
     }
+    if (key === 'glmKey') {
+      return s.glmKey;
+    }
+    if (key === 'customKey') {
+      return s.customKey;
+    }
     if (key === 'baiduAsrApiKey') {
       return s.baiduAsrApiKey;
     }
@@ -146,6 +158,10 @@ export class SettingsService {
       s.baiduKey = value;
     } else if (key === 'deepseekKey') {
       s.deepseekKey = value;
+    } else if (key === 'glmKey') {
+      s.glmKey = value;
+    } else if (key === 'customKey') {
+      s.customKey = value;
     } else if (key === 'baiduAsrApiKey') {
       s.baiduAsrApiKey = value;
     } else if (key === 'baiduAsrSecretKey') {
@@ -158,7 +174,8 @@ export class SettingsService {
     if (raw.direction === 'en-zh' || raw.direction === 'zh-en') {
       result.direction = raw.direction as Direction;
     }
-    if (raw.provider === 'baidu' || raw.provider === 'deepseek' || raw.provider === 'mymemory') {
+    if (raw.provider === 'baidu' || raw.provider === 'deepseek' || raw.provider === 'mymemory' ||
+      raw.provider === 'glm' || raw.provider === 'custom') {
       result.provider = raw.provider;
     }
     if (typeof raw.baiduAppId === 'string') {
@@ -169,6 +186,18 @@ export class SettingsService {
     }
     if (typeof raw.deepseekKey === 'string') {
       result.deepseekKey = raw.deepseekKey;
+    }
+    if (typeof raw.glmKey === 'string') {
+      result.glmKey = raw.glmKey;
+    }
+    if (typeof raw.customBaseUrl === 'string') {
+      result.customBaseUrl = raw.customBaseUrl;
+    }
+    if (typeof raw.customModel === 'string') {
+      result.customModel = raw.customModel;
+    }
+    if (typeof raw.customKey === 'string') {
+      result.customKey = raw.customKey;
     }
     if (typeof raw.baiduAsrApiKey === 'string') {
       result.baiduAsrApiKey = raw.baiduAsrApiKey;
@@ -217,6 +246,10 @@ export class SettingsService {
       baiduAppId: '',
       baiduKey: '',
       deepseekKey: '',
+      glmKey: '',
+      customBaseUrl: s.customBaseUrl,
+      customModel: s.customModel,
+      customKey: '',
       baiduAsrApiKey: '',
       baiduAsrSecretKey: '',
       voiceSpeed: s.voiceSpeed,

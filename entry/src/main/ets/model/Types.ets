@@ -3,7 +3,7 @@
  */
 
 /** 翻译通道。 */
-export type ProviderId = 'mymemory' | 'baidu' | 'deepseek';
+export type ProviderId = 'mymemory' | 'baidu' | 'deepseek' | 'glm' | 'custom';
 
 /** 同传方向。 */
 export type Direction = 'zh-en' | 'en-zh';
@@ -16,6 +16,12 @@ export interface AppSettings {
   baiduAppId: string;
   baiduKey: string;
   deepseekKey: string;
+  /** 智谱 GLM（OpenAI 兼容）API Key。 */
+  glmKey: string;
+  /** 自定义 OpenAI 兼容服务的地址与模型。 */
+  customBaseUrl: string;
+  customModel: string;
+  customKey: string;
   /** 百度短语音识别 API Key（英文识别用）。 */
   baiduAsrApiKey: string;
   /** 百度短语音识别 Secret Key（英文识别用）。 */
@@ -49,6 +55,10 @@ export const DEFAULT_SETTINGS: AppSettings = {
   baiduAppId: '',
   baiduKey: '',
   deepseekKey: '',
+  glmKey: '',
+  customBaseUrl: '',
+  customModel: '',
+  customKey: '',
   baiduAsrApiKey: '',
   baiduAsrSecretKey: '',
   voiceSpeed: 1.0,

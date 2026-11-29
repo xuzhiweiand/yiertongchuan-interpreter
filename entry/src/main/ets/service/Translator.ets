@@ -17,6 +17,12 @@ export function providerLabel(id: ProviderId): string {
   if (id === 'deepseek') {
     return 'DeepSeek';
   }
+  if (id === 'glm') {
+    return '智谱 GLM';
+  }
+  if (id === 'custom') {
+    return '自定义通道';
+  }
   return '免注册通道';
 }
 
@@ -26,6 +32,12 @@ export function providerConfigured(id: ProviderId, settings: AppSettings): boole
   }
   if (id === 'deepseek') {
     return settings.deepseekKey.length > 0;
+  }
+  if (id === 'glm') {
+    return settings.glmKey.length > 0;
+  }
+  if (id === 'custom') {
+    return settings.customBaseUrl.trim().length > 0 && settings.customModel.trim().length > 0;
   }
   return true;
 }
@@ -238,7 +250,7 @@ class BaiduTranslator implements Translator {
   }
 }
 
-/* ------------------------------ DeepSeek ------------------------------ */
+/* ------------------- OpenAI 兼容（DeepSeek / GLM / 自定义） ------------------- */
 
 interface DsMessage {
   role: string;
@@ -258,13 +270,19 @@ interface DsResponse {
   error?: DsError;
 }
 
-class DeepSeekTranslator implements Translator {
-  readonly id: ProviderId = 'deepseek';
-  readonly label: string = 'DeepSeek';
-  private key: string;
+class ChatModelTranslator implements Translator {
+  readonly id: ProviderId;
+  readonly label: string;
+  private endpoint: string;
+  private model: string;
+  private apiKey: string;
 
-  constructor(key: string) {
-    this.key = key;
+  constructor(id: ProviderId, label: string, endpoint: string, model: string, apiKey: string) {
+    this.id = id;
+    this.label = label;
+    this.endpoint = endpoint;
+    this.model = model;
+    this.apiKey = apiKey;
   }
 
   async translate(text: string, from: string, to: string): Promise<string> {
@@ -275,7 +293,7 @@ class DeepSeekTranslator implements Translator {
       '你是专业的同声传译引擎。把用户给出的中文口语翻译成自然、地道、简洁的英语口语。' +
       '只输出英文译文，不要引号，不要解释，不要音标，不要添加原文没有的信息。数字、专有名词保持准确。';
     const payload: string = JSON.stringify({
-      model: 'deepseek-chat',
+      model: this.model,
       messages: [
         { role: 'system', content: system },
         { role: 'user', content: text }
@@ -284,20 +302,35 @@ class DeepSeekTranslator implements Translator {
       max_tokens: 512,
       stream: false
     });
-    const responseText: string = await httpText('https://api.deepseek.com/chat/completions',
-      http.RequestMethod.POST, {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${this.key}`
-    }, payload, 20000);
+    const header: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (this.apiKey.length > 0) {
+      header['Authorization'] = `Bearer ${this.apiKey}`;
+    }
+    const responseText: string = await httpText(this.endpoint, http.RequestMethod.POST, header, payload, 25000);
     const parsed = JSON.parse(responseText) as DsResponse;
     if (parsed.error !== undefined) {
-      throw new Error(`DeepSeek: ${parsed.error.message}`);
+      throw new Error(`${this.label}: ${parsed.error.message}`);
     }
     if (parsed.choices === undefined || parsed.choices.length === 0) {
-      throw new Error('DeepSeek 未返回结果');
+      throw new Error(`${this.label} 未返回结果`);
     }
     return cleanEnglish(parsed.choices[0].message.content);
   }
+}
+
+/** 自定义 OpenAI 兼容服务：接受 base URL、/v1 结尾或完整 endpoint。 */
+function normalizeChatEndpoint(baseUrl: string): string {
+  let url: string = baseUrl.trim();
+  while (url.length > 0 && url.charAt(url.length - 1) === '/') {
+    url = url.substring(0, url.length - 1);
+  }
+  if (url.endsWith('/chat/completions')) {
+    return url;
+  }
+  if (!url.endsWith('/v1')) {
+    url = `${url}/v1`;
+  }
+  return `${url}/chat/completions`;
 }
 
 /* ------------------------------ 服务封装 ------------------------------ */
@@ -307,7 +340,16 @@ export function createTranslator(settings: AppSettings): Translator {
     return new BaiduTranslator(settings.baiduAppId, settings.baiduKey);
   }
   if (settings.provider === 'deepseek' && providerConfigured('deepseek', settings)) {
-    return new DeepSeekTranslator(settings.deepseekKey);
+    return new ChatModelTranslator('deepseek', 'DeepSeek', 'https://api.deepseek.com/chat/completions',
+      'deepseek-chat', settings.deepseekKey);
+  }
+  if (settings.provider === 'glm' && providerConfigured('glm', settings)) {
+    return new ChatModelTranslator('glm', '智谱 GLM', 'https://open.bigmodel.cn/api/paas/v4/chat/completions',
+      'glm-4-flash', settings.glmKey);
+  }
+  if (settings.provider === 'custom' && providerConfigured('custom', settings)) {
+    return new ChatModelTranslator('custom', '自定义通道', normalizeChatEndpoint(settings.customBaseUrl),
+      settings.customModel.trim(), settings.customKey);
   }
   return new MyMemoryTranslator();
 }
@@ -388,7 +430,7 @@ export class TranslationService {
     if (message.indexOf('百度') >= 0) {
       return message;
     }
-    if (message.indexOf('DeepSeek') >= 0) {
+    if (message.indexOf('DeepSeek') >= 0 || message.indexOf('智谱') >= 0 || message.indexOf('自定义') >= 0) {
       return message;
     }
     return `翻译失败：${message}`;

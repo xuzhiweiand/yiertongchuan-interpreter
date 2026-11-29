@@ -3,7 +3,7 @@
 一款鸿蒙（HarmonyOS）实时同传应用：**持续监听语音 → 自动翻译 → 用目标语言朗读**，全程无需手动操作。
 支持 **中文 → 英文** 与 **英文 → 中文** 双向同传。
 
-> 当前版本：v0.2.2（中 ↔ 英）。英文识别走百度短语音，其余保持离线 / 可插拔；密钥改为系统安全存储加密保存。
+> 当前版本：v0.2.3（中 ↔ 英）。新增智谱 GLM 免费通道与自定义 OpenAI 兼容通道；密钥使用系统安全存储加密保存。
 
 ## 代码仓库
 
@@ -21,7 +21,7 @@ GitHub：<https://github.com/xuzhiweiand/yiertongchuan-interpreter>
 - **逐句翻译**：识别到一句立即翻译，翻译与朗读流水线并行，减少等待。
 - **目标语言朗读**：英文用 en-US Laura，中文用 zh-CN 凌小珊；支持语速调节。
 - **免手动**：打开应用自动开始；会话结束/异常自动恢复；锁屏后台继续（长时任务）。
-- **可插拔翻译**：免注册公共通道 / 百度翻译 / DeepSeek，应用内设置，无需改代码。
+- **可插拔翻译**：免注册公共通道 / 智谱 GLM（免费）/ 百度翻译 / DeepSeek / 自定义 OpenAI 兼容服务，应用内设置，无需改代码。
 - **界面**：实时字幕、当前译文、历史记录、运行状态与错误提示。
 - **密钥安全存储**：翻译/语音的 API Key 交给系统 Asset Store 加密保存（TEE 保护），Preferences 只留普通配置；设置页支持「复制配置 / 粘贴导入」备份。
 
@@ -35,6 +35,18 @@ GitHub：<https://github.com/xuzhiweiand/yiertongchuan-interpreter>
   - `AppScope/resources/base/media/app_icon.png`（应用图标，1024×1024）
   - `entry/src/main/resources/base/media/background.png` + `foreground.png`（分层图标，1024×1024）
   - `entry/src/main/resources/base/media/startIcon.png`（启动页图标，288×288）
+
+## 翻译通道怎么选
+
+| 通道 | 申请成本 | 费用 | 说明 |
+| --- | --- | --- | --- |
+| 免注册通道（MyMemory） | 无 | 免费 | 开箱即用，每天约 5000 字符、较慢，适合试用/兜底 |
+| **智谱 GLM** | 手机号注册，1 分钟复制 API Key | **glm-4-flash 免费**（有速率限制） | 推荐：境内直连、质量好，设置页有「去申请 →」 |
+| 百度翻译 | 开放平台建应用，需 AppID + 密钥 | 5 万字符/月免费 | 保留原有通道 |
+| DeepSeek | 注册充值 | 按量收费 | 译文自然，延迟略高 |
+| 自定义 OpenAI 兼容 | 自建则无需申请 | 取决于服务 | 填 Base URL + 模型名，可接硅基流动免费模型、火山方舟、自建 Ollama / vLLM / one-api |
+
+所有通道失败时都会自动回退到免注册通道，不会「一句话都翻不出来」。
 
 ## 配置数据与备份
 
@@ -66,7 +78,7 @@ GitHub：<https://github.com/xuzhiweiand/yiertongchuan-interpreter>
 
 已新增 2026-11-08：v0.2.1（新图标）重新打包，`hdc install -r` 升级安装并启动通过，设备侧 `versionCode 1000002 / versionName 0.2.1`。
 
-已新增 2026-11-29：v0.2.2（密钥加密存储 + 配置备份）在 DEL-AL20 / API 26 真机验证：保存后密钥由 Asset Store 加密，重启与覆盖安装后仍能读回，Preferences 中无明文；「复制配置 → 粘贴导入」可完整恢复。
+已新增 2026-11-29：v0.2.2（密钥加密存储 + 配置备份）在 DEL-AL20 / API 26 真机验证：保存后密钥由 Asset Store 加密，重启与覆盖安装后仍能读回，Preferences 中无明文；「复制配置 → 粘贴导入」可完整恢复。v0.2.3 增加智谱 GLM 与自定义通道，设置页与回退逻辑已真机验证，GLM 连通性待填入真实 Key 后确认。
 
 已完成一轮真机闭环，关键结论：
 
