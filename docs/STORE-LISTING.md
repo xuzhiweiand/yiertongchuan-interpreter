@@ -1,6 +1,6 @@
 # 华为应用市场（AppGallery）上架资料包
 
-> 版本：0.2.4 / versionCode 1000005 · 包名 `com.yiertongchuan.interpreter`
+> 版本：0.2.5 / versionCode 1000006 · 包名 `com.yiertongchuan.interpreter`
 > 本文覆盖提审表单里缺的 9 项内容，可直接复制粘贴。
 
 ## 0. 基本信息
@@ -14,7 +14,7 @@
 | 开发者 | 徐志伟（个人开发者） |
 | 联系邮箱 | xuzhiweiand@163.com |
 | 分类 | 工具 > 效率（或 工具 > 翻译） |
-| 支持设备 | 手机 / 平板 / 2in1（见第 3 节素材说明） |
+| 支持设备 | 手机（首发仅手机；平板 / 2in1 后续版本再开） |
 | 应用图标 | `docs/icon/app-icon-1024.png`（1024×1024 PNG） |
 
 ## 1. 应用介绍（≤8000 字，直接粘贴）
@@ -75,15 +75,16 @@ python scripts\make_store_shots.py
 
 原始截图在 `docs/store/source/`（`zh-en.png`、`en-zh.png`、`settings.png`）。
 
-### 3.3 平板 / PC 2in1 素材（当前缺）
+### 3.3 平板 / PC 2in1 素材（首发不做）
 
-当前只有手机真机截图，平板/PC 两张尺寸不能由手机图伪造，二选一：
+已确认：**首发只上手机，暂不上平板和 PC/2in1**。
 
-- **方案 A（推荐，最快上架）**：首发只上手机。把 `entry/src/main/module.json5` 的
-  `deviceTypes` 改为 `["phone"]`，重新打包（`entry/.../entry-default-signed.hap`），
-  这样提审只需手机素材，平板/PC 后续版本再加。
-- **方案 B**：用平板 / 2in1 真机或 DevEco 模拟器运行应用截图（平板 1920×1280、PC 1920×1080，各 3 张），
-  把图放进 `docs/store/source/` 后告诉我，我把生成脚本扩展成对应尺寸的版式。
+`entry/src/main/module.json5` 的 `deviceTypes` 已改为 `["phone"]`，AGC 提审时不会再要求平板 / PC 素材。
+
+后续要上平板/2in1 时：
+
+- 用平板 / 2in1 真机或 DevEco 模拟器运行应用截图（平板 1920×1280、PC 1920×1080，各 3 张）；
+- 把图放到 `docs/store/source/`，同时把 `deviceTypes` 加回 `tablet` / `2in1`，我再扩展生成脚本出对应尺寸。
 
 ## 4. 内容分级
 
