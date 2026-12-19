@@ -62,7 +62,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   baiduAsrApiKey: '',
   baiduAsrSecretKey: '',
   voiceSpeed: 1.0,
-  autoStart: true,
+  autoStart: false,
   backgroundMode: true,
   speakTranslation: true
 };

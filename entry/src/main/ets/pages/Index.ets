@@ -3,10 +3,43 @@ import { promptAction, window } from '@kit.ArkUI';
 import { pasteboard } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { SettingsService } from '../service/SettingsService';
+import { PrivacyConsent, PRIVACY_URL } from '../service/PrivacyConsent';
 import { InterpreterPipeline } from '../service/InterpreterPipeline';
 import { CloudAsrService } from '../service/CloudAsrService';
 import { providerConfigured as isProviderReady, providerLabel as labelOfProvider } from '../service/Translator';
 import { AppSettings, Direction, ProviderId, Utterance } from '../model/Types';
+
+const PRIVACY_POLICY_TEXT: string =
+  '译耳同传隐私政策（生效日期：2026 年 11 月 29 日）\n\n' +
+  '译耳同传是一款中英双向实时语音同传工具。我们重视你的个人信息保护，请仔细阅读本政策。\n\n' +
+  '一、我们处理哪些信息\n' +
+  '1. 麦克风语音：仅在你开启“监听”时采集，用于语音识别。“中→英”方向的中文识别使用设备端系统能力，音频不上传；“英→中”方向在你配置百度语音识别密钥后，音频会发送至百度语音识别服务。\n' +
+  '2. 识别出的文本：会发送至你选择的翻译服务（默认 MyMemory，可选百度翻译、智谱 GLM、DeepSeek 或你自定义的 OpenAI 兼容服务）以获取译文。\n' +
+  '3. 配置信息：AppID、API Key 等仅保存在本机，使用系统安全存储（Asset Store）加密，不上传开发者服务器。\n' +
+  '4. 历史记录：仅保存在应用运行内存，退出应用即清除。\n' +
+  '5. 我们不收集位置、通讯录、相册、日历、设备标识、广告标识、应用列表、剪贴板内容、崩溃与使用统计；未集成广告、统计或推送 SDK。\n\n' +
+  '二、权限\n' +
+  '麦克风：采集语音用于识别与翻译，拒绝后无法使用核心同传功能；\n' +
+  '网络：访问翻译与语音识别服务；\n' +
+  '后台运行（长时任务）：锁屏或切到后台后继续监听，可在设置中关闭。\n' +
+  '你同意本政策并主动点击“开始监听”后，应用才会申请麦克风权限。\n\n' +
+  '三、第三方服务\n' +
+  '为完成翻译与语音识别，必要的文本或音频会发送至以下服务：MyMemory（机器翻译）、百度翻译开放平台（机器翻译）、百度智能云语音识别（英文语音识别）、智谱 GLM（大模型翻译）、DeepSeek（大模型翻译）、你自定义的 OpenAI 兼容服务。其数据处理适用各自隐私政策，你可随时在设置中切换或清空通道配置。\n\n' +
+  '四、数据存储与保留\n' +
+  '本应用不设开发者服务器，不会将你的语音、文本或密钥上传、存储到开发者侧。密钥在本机加密保存至卸载或清除数据；历史记录仅存于内存；第三方服务按其隐私政策保留数据。\n\n' +
+  '五、共享与对外提供\n' +
+  '仅在实现翻译/识别功能时传输必要数据；不会出售你的个人信息，也不用于广告或用户画像。\n\n' +
+  '六、你的权利\n' +
+  '随时停止监听、清空历史；在系统设置中撤回麦克风权限；修改或删除密钥；通过“复制配置/粘贴导入”备份或迁移配置；卸载应用以清除本机全部数据。\n\n' +
+  '七、未成年人保护\n' +
+  '本应用面向一般用户；未满 14 周岁的未成年人应在监护人同意和指导下使用。\n\n' +
+  '八、安全措施\n' +
+  '与第三方服务通信使用 HTTPS；密钥使用系统 Asset Store 加密保存；不在日志中输出密钥或译文正文。\n\n' +
+  '九、人工智能生成合成说明\n' +
+  '本应用使用 AI 技术实现语音识别、机器翻译与语音合成：译文由机器翻译或大模型生成，可能存在错误或偏差，仅供参考；朗读使用系统语音合成。本应用不提供人脸合成、声音克隆等深度合成功能。识别出的文本会发送至你选择的翻译服务，详见第三条。\n\n' +
+  '十、政策更新与联系我们\n' +
+  '本政策更新后会在本页面发布并标注生效日期；重大变更会在应用内提示。如有疑问、意见或投诉，请联系邮箱 xuzhiweiand@163.com，我们会在收到后 15 个工作日内回复。\n\n' +
+  '本政策适用于通过华为应用市场及其他应用商店分发的“译耳同传”应用。';
 
 @Entry
 @Component
@@ -36,10 +69,11 @@ struct Index {
   @State draftAsrApiKey: string = '';
   @State draftAsrSecretKey: string = '';
   @State draftSpeed: number = 1.0;
-  @State draftAutoStart: boolean = true;
   @State draftBackground: boolean = true;
   @State showImport: boolean = false;
   @State importText: string = '';
+  @State showPrivacyGate: boolean = false;
+  @State showPrivacyText: boolean = false;
 
   private pipeline: InterpreterPipeline = InterpreterPipeline.getInstance();
   private context: common.UIAbilityContext | null = null;
@@ -51,6 +85,10 @@ struct Index {
   }
 
   onBackPress(): boolean {
+    if (this.showPrivacyText) {
+      this.showPrivacyText = false;
+      return true;
+    }
     if (this.showSettings) {
       this.showSettings = false;
       return true;
@@ -63,17 +101,53 @@ struct Index {
       return;
     }
     await SettingsService.load(this.context);
+    await PrivacyConsent.load(this.context);
     const settings: AppSettings = SettingsService.get();
     this.syncDraft(settings);
     this.echoDirection = settings.direction;
-    const granted: boolean = await this.ensureMicrophone();
-    if (!granted) {
-      this.permissionDenied = true;
+    // 合规要求：同意隐私政策前不申请任何权限；同意后也不自动申请麦克风，
+    // 必须等用户主动点击“开始监听”等对应功能时才发起权限请求。
+    if (!PrivacyConsent.isAgreed()) {
+      this.showPrivacyGate = true;
+    }
+  }
+
+  /** 用户在隐私政策弹窗中点击“同意并继续”。 */
+  private async agreePrivacy(): Promise<void> {
+    const ok: boolean = await PrivacyConsent.agree();
+    if (!ok) {
+      promptAction.showToast({ message: '保存同意状态失败，请重试', duration: 2200 });
       return;
     }
-    if (settings.autoStart) {
-      await this.startListening();
+    this.showPrivacyGate = false;
+    this.showPrivacyText = false;
+  }
+
+  /** 用户点击“不同意并退出”：不申请任何权限，直接退出应用。 */
+  private declinePrivacy(): void {
+    if (this.context !== null) {
+      this.context.terminateSelf().catch(() => {
+        // 忽略退出失败
+      });
     }
+  }
+
+  /** 打开隐私政策全文（应用内页面，无需联网）。 */
+  private openPrivacyText(): void {
+    this.showPrivacyText = true;
+  }
+
+  /** 主动点击“开始监听”入口：已同意隐私政策后才申请麦克风权限。 */
+  private async onStartButton(): Promise<void> {
+    if (this.running) {
+      await this.stopListening();
+      return;
+    }
+    if (!PrivacyConsent.isAgreed()) {
+      this.showPrivacyGate = true;
+      return;
+    }
+    await this.requestAndStart();
   }
 
   private syncDraft(settings: AppSettings): void {
@@ -88,7 +162,6 @@ struct Index {
     this.draftAsrApiKey = settings.baiduAsrApiKey;
     this.draftAsrSecretKey = settings.baiduAsrSecretKey;
     this.draftSpeed = settings.voiceSpeed;
-    this.draftAutoStart = settings.autoStart;
     this.draftBackground = settings.backgroundMode;
   }
 
@@ -191,7 +264,7 @@ struct Index {
       baiduAsrApiKey: this.draftAsrApiKey.trim(),
       baiduAsrSecretKey: this.draftAsrSecretKey.trim(),
       voiceSpeed: this.draftSpeed,
-      autoStart: this.draftAutoStart,
+      autoStart: false,
       backgroundMode: this.draftBackground,
       speakTranslation: current.speakTranslation
     };
@@ -256,7 +329,7 @@ struct Index {
       baiduAsrApiKey: current.baiduAsrApiKey,
       baiduAsrSecretKey: current.baiduAsrSecretKey,
       voiceSpeed: current.voiceSpeed,
-      autoStart: current.autoStart,
+      autoStart: false,
       backgroundMode: current.backgroundMode,
       speakTranslation: current.speakTranslation
     };
@@ -315,7 +388,7 @@ struct Index {
       baiduAsrApiKey: current.baiduAsrApiKey,
       baiduAsrSecretKey: current.baiduAsrSecretKey,
       voiceSpeed: current.voiceSpeed,
-      autoStart: current.autoStart,
+      autoStart: false,
       backgroundMode: current.backgroundMode,
       speakTranslation: current.speakTranslation
     };
@@ -578,6 +651,10 @@ struct Index {
           .fontSize(11)
           .fontColor('#7891B0')
         Blank()
+        Text('AI 生成译文 · 仅供参考')
+          .fontSize(10)
+          .fontColor('#5D7492')
+          .margin({ right: 8 })
         if (this.status === 'speaking') {
           Row({ space: 5 }) {
             Text('🔊')
@@ -746,11 +823,7 @@ struct Index {
         .border({ width: this.running ? 1 : 0, color: '#2C4B6B' })
         .enabled(!this.busy)
         .onClick(() => {
-          if (this.running) {
-            this.stopListening();
-          } else {
-            this.startListening();
-          }
+          this.onStartButton();
         })
 
       Text('无需手动操作 · 自动续听 · 自动朗读')
@@ -1105,25 +1178,6 @@ struct Index {
 
           Row() {
             Column({ space: 3 }) {
-              Text('打开应用自动监听')
-                .fontSize(13)
-                .fontColor('#DCE9FA')
-              Text('免去每次点击')
-                .fontSize(10)
-                .fontColor('#6F86A6')
-            }
-            .alignItems(HorizontalAlign.Start)
-            Blank()
-            Toggle({ type: ToggleType.Switch, isOn: this.draftAutoStart })
-              .selectedColor('#5AD1FF')
-              .onChange((isOn: boolean) => {
-                this.draftAutoStart = isOn;
-              })
-          }
-          .width('100%')
-
-          Row() {
-            Column({ space: 3 }) {
               Text('后台持续监听')
                 .fontSize(13)
                 .fontColor('#DCE9FA')
@@ -1225,12 +1279,19 @@ struct Index {
               this.previewSentence();
             })
 
-          Text('隐私：语音识别在设备本地完成；仅识别出的中文文本会发送给所选翻译服务。')
+          Text('隐私：中文语音在设备端识别；英文语音识别与翻译文本会发送至你选择的服务；密钥仅加密保存在本机。译文由 AI 生成，仅供参考。')
             .fontSize(10)
             .fontColor('#4E6480')
             .lineHeight(15)
             .width('100%')
+          Text('查看《译耳同传隐私政策》')
+            .fontSize(11)
+            .fontColor('#5AD1FF')
+            .width('100%')
             .margin({ bottom: 8 })
+            .onClick(() => {
+              this.openPrivacyText();
+            })
         }
         .width('100%')
       }
@@ -1244,6 +1305,131 @@ struct Index {
     .padding({ left: 20, right: 20, top: 18, bottom: 16 })
     .backgroundColor('#0E1A29')
     .borderRadius({ topLeft: 24, topRight: 24 })
+  }
+
+  @Builder
+  privacyGate() {
+    Column({ space: 12 }) {
+      Text('欢迎使用译耳同传')
+        .fontSize(24)
+        .fontWeight(FontWeight.Bold)
+        .fontColor('#F4F8FF')
+        .width('100%')
+      Text('隐私保护提示')
+        .fontSize(16)
+        .fontColor('#5AD1FF')
+        .width('100%')
+      Text('我们非常重视你的个人信息和隐私保护。使用前请仔细阅读《译耳同传隐私政策》，了解我们如何收集、使用和保护你的信息。')
+        .fontSize(14)
+        .fontColor('#C9D8EC')
+        .lineHeight(23)
+        .width('100%')
+      Text('要点：① 麦克风仅在你同意本政策并主动点击“开始监听”时申请和使用；② 中文语音在设备端识别，英文语音识别与翻译文本会发送至你选择的服务；③ 密钥仅加密保存在本机，历史记录仅存内存；④ 无广告、无统计 SDK。')
+        .fontSize(13)
+        .fontColor('#9DB3D1')
+        .lineHeight(21)
+        .width('100%')
+      Text('点击阅读《译耳同传隐私政策》全文')
+        .fontSize(15)
+        .fontColor('#5AD1FF')
+        .width('100%')
+        .padding({ top: 4, bottom: 4 })
+        .onClick(() => {
+          this.openPrivacyText();
+        })
+      Blank()
+      Button('同意并继续')
+        .width('100%')
+        .height(48)
+        .fontSize(16)
+        .fontColor('#04121F')
+        .backgroundColor('#5AD1FF')
+        .borderRadius(24)
+        .onClick(() => {
+          this.agreePrivacy();
+        })
+      Button('不同意并退出')
+        .width('100%')
+        .height(44)
+        .fontSize(14)
+        .fontColor('#9DB3D1')
+        .backgroundColor('#14263A')
+        .borderRadius(22)
+        .onClick(() => {
+          this.declinePrivacy();
+        })
+      Text('未同意前，应用不会申请麦克风权限，也不会自动开始监听。')
+        .fontSize(11)
+        .fontColor('#5D7492')
+        .width('100%')
+        .textAlign(TextAlign.Center)
+    }
+    .width('100%')
+    .height('100%')
+    .padding({ left: 24, right: 24, top: 90, bottom: 28 })
+    .backgroundColor('#0B1220')
+  }
+
+  @Builder
+  privacyOverlay() {
+    Column() {
+      Row() {
+        Text('隐私政策')
+          .fontSize(20)
+          .fontWeight(FontWeight.Bold)
+          .fontColor('#F2F7FF')
+        Blank()
+        Text('关闭')
+          .fontSize(14)
+          .fontColor('#5AD1FF')
+          .padding(8)
+          .onClick(() => {
+            this.showPrivacyText = false;
+          })
+      }
+      .width('100%')
+      .margin({ bottom: 8 })
+
+      Scroll() {
+        Text(PRIVACY_POLICY_TEXT)
+          .fontSize(13)
+          .fontColor('#C9D8EC')
+          .lineHeight(21)
+          .width('100%')
+      }
+      .layoutWeight(1)
+      .scrollBar(BarState.Auto)
+      .align(Alignment.Top)
+
+      Row({ space: 10 }) {
+        Button('查看在线版本')
+          .layoutWeight(1)
+          .height(42)
+          .fontSize(13)
+          .fontColor('#9DB3D1')
+          .backgroundColor('#14263A')
+          .borderRadius(21)
+          .onClick(() => {
+            this.openUrl(PRIVACY_URL);
+          })
+        Button('关闭')
+          .layoutWeight(1)
+          .height(42)
+          .fontSize(13)
+          .fontColor('#04121F')
+          .backgroundColor('#5AD1FF')
+          .borderRadius(21)
+          .onClick(() => {
+            this.showPrivacyText = false;
+          })
+      }
+      .width('100%')
+      .margin({ top: 10 })
+    }
+    .width('100%')
+    .height('100%')
+    .padding({ left: 22, right: 22, top: 42, bottom: 22 })
+    .backgroundColor('#0B1524')
   }
 
   build() {
@@ -1287,6 +1473,14 @@ struct Index {
         .width('100%')
         .height('100%')
         .backgroundColor('#B3000000')
+      }
+
+      if (this.showPrivacyGate) {
+        this.privacyGate()
+      }
+
+      if (this.showPrivacyText) {
+        this.privacyOverlay()
       }
     }
     .width('100%')

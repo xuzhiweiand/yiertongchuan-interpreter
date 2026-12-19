@@ -208,9 +208,8 @@ export class SettingsService {
     if (typeof raw.voiceSpeed === 'number' && raw.voiceSpeed >= 0.8 && raw.voiceSpeed <= 1.5) {
       result.voiceSpeed = raw.voiceSpeed;
     }
-    if (typeof raw.autoStart === 'boolean') {
-      result.autoStart = raw.autoStart;
-    }
+    // 合规：不再提供“打开应用自动监听”，始终要求用户主动点击开始。
+    result.autoStart = false;
     if (typeof raw.backgroundMode === 'boolean') {
       result.backgroundMode = raw.backgroundMode;
     }
