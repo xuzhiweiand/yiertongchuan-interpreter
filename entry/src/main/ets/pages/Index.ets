@@ -659,7 +659,7 @@ struct Index {
           Row({ space: 5 }) {
             Text('🔊')
               .fontSize(11)
-            Text('朗读中')
+            Text('AI 合成语音朗读中')
               .fontSize(10)
               .fontColor('#FFC66D')
           }
@@ -688,6 +688,11 @@ struct Index {
             .fontColor('#F2F8FF')
             .lineHeight(28)
             .width('100%')
+          Text('以上内容由人工智能生成合成（AI 生成），仅供参考')
+            .fontSize(10)
+            .fontColor('#5D7492')
+            .width('100%')
+            .margin({ top: 6 })
         } else {
           Row({ space: 6 }) {
             LoadingProgress()
@@ -722,6 +727,15 @@ struct Index {
         Text(this.formatTime(item.ts))
           .fontSize(10)
           .fontColor('#5D7492')
+        if (item.en.length > 0) {
+          Text('AI 生成译文')
+            .fontSize(9)
+            .fontColor('#5AD1FF')
+            .borderRadius(4)
+            .backgroundColor('#122E45')
+            .padding({ left: 5, right: 5, top: 1, bottom: 1 })
+            .margin({ left: 6 })
+        }
         Blank()
         if (item.state === 'error') {
           Text('失败')
@@ -828,6 +842,9 @@ struct Index {
 
       Text('无需手动操作 · 自动续听 · 自动朗读')
         .fontSize(10)
+        .fontColor('#4E6480')
+      Text('语音识别与译文由 AI 生成，仅供参考')
+        .fontSize(9)
         .fontColor('#4E6480')
     }
     .width('100%')
@@ -1279,6 +1296,11 @@ struct Index {
               this.previewSentence();
             })
 
+          Text('AI 内容标识：译文为 AI 生成文本（机器翻译/大模型），朗读语音为 AI 合成语音（系统 TTS）；本应用不提供生成内容的文件导出或下载。')
+            .fontSize(10)
+            .fontColor('#4E6480')
+            .lineHeight(15)
+            .width('100%')
           Text('隐私：中文语音在设备端识别；英文语音识别与翻译文本会发送至你选择的服务；密钥仅加密保存在本机。译文由 AI 生成，仅供参考。')
             .fontSize(10)
             .fontColor('#4E6480')
